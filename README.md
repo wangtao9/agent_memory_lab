@@ -4,9 +4,9 @@ Learning and reproducing memory framework benchmarks. Currently reproducing the 
 
 ## LOCOMO Benchmark Reproduction
 
-Reproduces the LOCOMO (Long-term Conversational Memory) benchmark using the [memory-benchmarks](https://github.com/mem0ai/memory-benchmarks) framework in OSS mode.
+Reproduces the LOCOMO (Long-term Conversational Memory) benchmark using the [memory-benchmarks](https://github.com/mem0ai/memory-benchmarks) framework in OSS mode, with ZhipuAI (GLM) as the LLM provider.
 
-### Official Baseline (Mem0 Platform v3)
+### Official Baseline (Mem0 Platform v3, OpenAI)
 
 | Category         | Accuracy |
 |-----------------|----------|
@@ -20,8 +20,7 @@ Reproduces the LOCOMO (Long-term Conversational Memory) benchmark using the [mem
 
 - Docker + Docker Compose v2
 - Python 3.10+
-- OpenAI API key (for gpt-4o answerer/judge + gpt-4o-mini extraction)
-- ~$15-30 in OpenAI API costs for a full run
+- ZhipuAI (智谱) API key
 - ~1-3 hours runtime
 
 ### Quick Start
@@ -30,8 +29,8 @@ Reproduces the LOCOMO (Long-term Conversational Memory) benchmark using the [mem
 # 1. Set up environment (clone repo, install deps)
 ./scripts/01_setup_env.sh
 
-# 2. Edit .env with your OpenAI API key
-#    OPENAI_API_KEY=sk-...
+# 2. Edit .env with your ZhipuAI API key
+#    ZHIPU_API_KEY=your-key-here
 
 # 3. Start Mem0 server + Qdrant
 ./scripts/02_start_services.sh
@@ -68,13 +67,33 @@ scripts/
   03_run_locomo.sh      Run LOCOMO benchmark
   04_collect_results.sh Parse results, compare with official baseline
   parse_results.py      Python helper for JSON result parsing
+configs/
+  zhipu.yaml            Mem0 server config for ZhipuAI (GLM)
+  docker-compose.override.yaml  Mount zhipu config into container
 vendor/                 Cloned repos (gitignored)
 results/                Benchmark output (gitignored)
 ```
 
+### Configuration
+
+Default models (configured in `.env` and `configs/zhipu.yaml`):
+
+| Role       | Model         |
+|-----------|---------------|
+| Extraction | glm-4-flash   |
+| Embedding  | embedding-3   |
+| Answerer   | glm-4-flash   |
+| Judge      | glm-4-flash   |
+
+Override via `.env`:
+```
+LLM_MODEL=glm-4-flash
+EMBEDDER_MODEL=embedding-3
+```
+
 ### Notes
 
-- OSS results may differ from Platform v3 due to model configuration differences
-- The benchmark uses gpt-4o for answer generation and judging, gpt-4o-mini for memory extraction
-- LOCOMO dataset (10 conversations, 1540 evaluated questions) is auto-downloaded by the framework
-- Category 5 (adversarial) questions are excluded from scoring per the benchmark design
+- This setup uses ZhipuAI (GLM) instead of OpenAI. Results will differ from the official baseline which uses GPT-4o.
+- ZhipuAI provides an OpenAI-compatible API, so the framework works without code changes.
+- LOCOMO dataset (10 conversations, 1540 evaluated questions) is auto-downloaded by the framework.
+- Category 5 (adversarial) questions are excluded from scoring per the benchmark design.

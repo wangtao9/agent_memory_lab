@@ -23,17 +23,32 @@ if [ ! -f "$ENV_FILE" ]; then
     exit 1
 fi
 
-if grep -q 'sk-your-key-here' "$ENV_FILE" 2>/dev/null || ! grep -q 'OPENAI_API_KEY=.' "$ENV_FILE" 2>/dev/null; then
-    echo "ERROR: OPENAI_API_KEY is not set in .env"
+if grep -q 'your-zhipu-api-key-here' "$ENV_FILE" 2>/dev/null || ! grep -q 'ZHIPU_API_KEY=.' "$ENV_FILE" 2>/dev/null; then
+    echo "ERROR: ZHIPU_API_KEY is not set in .env"
     echo "Edit .env and set your key: $EDITOR $ENV_FILE"
     exit 1
 fi
-echo "OK: OPENAI_API_KEY is set"
+echo "OK: ZHIPU_API_KEY is set"
 
 # --- Load env vars ---
 set -a
 source "$ENV_FILE"
 set +a
+
+# Export OPENAI_API_KEY for Docker (mem0 server uses OpenAI SDK internally)
+# ZhipuAI is OpenAI-compatible, so we reuse the same env var name
+export OPENAI_API_KEY="${ZHIPU_API_KEY}"
+export OPENAI_API_BASE="${ZHIPU_API_BASE:-https://open.bigmodel.cn/api/paas/v4}"
+export LLM_MODEL="${LLM_MODEL:-glm-4-flash}"
+export EMBEDDER_MODEL="${EMBEDDER_MODEL:-embedding-3}"
+
+# --- Docker Compose files ---
+COMPOSE_FILES=(-f "$BENCHMARK_DIR/docker-compose.yml")
+OVERRIDE_FILE="$PROJECT_ROOT/configs/docker-compose.override.yaml"
+if [ -f "$OVERRIDE_FILE" ]; then
+    COMPOSE_FILES+=(-f "$OVERRIDE_FILE")
+    echo "OK: Using ZhipuAI config override (LLM: $LLM_MODEL, Embedder: $EMBEDDER_MODEL)"
+fi
 
 # --- Check if services already running ---
 if curl -sf "http://localhost:${MEM0_PORT}/health" >/dev/null 2>&1; then
@@ -41,13 +56,14 @@ if curl -sf "http://localhost:${MEM0_PORT}/health" >/dev/null 2>&1; then
     HEALTH=$(curl -sf "http://localhost:${MEM0_PORT}/health" 2>/dev/null || echo "{}")
     echo "Health: $HEALTH"
     echo ""
-    echo "To restart: docker compose -f $BENCHMARK_DIR/docker-compose.yml down && re-run this script"
+    echo "To restart: docker compose ${COMPOSE_FILES[*]} down && re-run this script"
     exit 0
 fi
 
 # --- Start Docker Compose ---
 echo "Starting Mem0 server + Qdrant..."
-docker compose -f "$BENCHMARK_DIR/docker-compose.yml" --env-file "$ENV_FILE" up -d
+echo "  API base:      $OPENAI_API_BASE"
+docker compose "${COMPOSE_FILES[@]}" --env-file "$ENV_FILE" up -d
 
 # --- Wait for health check ---
 echo ""
@@ -79,5 +95,5 @@ done
 echo ""
 echo "ERROR: Mem0 server did not become healthy within 3 minutes."
 echo "Docker logs:"
-docker compose -f "$BENCHMARK_DIR/docker-compose.yml" logs --tail=50
+docker compose "${COMPOSE_FILES[@]}" logs --tail=50
 exit 1

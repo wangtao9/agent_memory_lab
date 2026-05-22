@@ -1,0 +1,4 @@
+services:
+  mem0:
+    volumes:
+      - ../configs/zhipu.yaml:/app/config.yaml:ro
