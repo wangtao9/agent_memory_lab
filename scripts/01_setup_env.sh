@@ -37,25 +37,10 @@ if [ "$PY_MAJOR" -lt 3 ] || { [ "$PY_MAJOR" -eq 3 ] && [ "$PY_MINOR" -lt 10 ]; }
 fi
 echo "OK: Python $PY_VERSION"
 
-# Check pip, try to install if missing
+# Check pip
 if ! python3 -m pip --version &>/dev/null; then
-    echo "pip not found, attempting to install via ensurepip..."
-    if python3 -m ensurepip --default-pip &>/dev/null; then
-        echo "OK: pip installed via ensurepip"
-    elif command -v apt-get &>/dev/null; then
-        echo "Installing pip via apt-get..."
-        sudo apt-get update -qq && sudo apt-get install -y -qq python3-pip
-    elif command -v yum &>/dev/null; then
-        echo "Installing pip via yum..."
-        sudo yum install -y python3-pip
-    elif command -v dnf &>/dev/null; then
-        echo "Installing pip via dnf..."
-        sudo dnf install -y python3-pip
-    else
-        echo "ERROR: pip is not available and could not be auto-installed."
-        echo "Install pip manually: https://pip.pypa.io/en/stable/installation/"
-        exit 1
-    fi
+    echo "ERROR: pip is not available for python3"
+    exit 1
 fi
 echo "OK: Docker, Docker Compose, Python $PY_VERSION, pip"
 
